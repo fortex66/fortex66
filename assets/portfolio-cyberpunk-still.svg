@@ -1,59 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="204" viewBox="0 0 760 204" role="img" aria-labelledby="title desc">
-  <title id="title">Explore my work — The Factory Road</title>
-  <desc id="desc">Smart Factory, Robotics and AI. Floating neon panels, a scanning light and a luminous core invite you to explore my portfolio.</desc>
-  <defs>
-    <linearGradient id="background" x2="1" y2="1"><stop stop-color="#100e23"/><stop offset="1" stop-color="#060911"/></linearGradient>
-    <radialGradient id="ambient"><stop stop-color="#d224ff" stop-opacity=".18"/><stop offset="1" stop-color="#d224ff" stop-opacity="0"/></radialGradient>
-    <linearGradient id="base" x2=".8" y2="1"><stop stop-color="#20305b"/><stop offset="1" stop-color="#111833"/></linearGradient>
-    <linearGradient id="side"><stop stop-color="#111527"/><stop offset=".5" stop-color="#1c2c51"/><stop offset=".5" stop-color="#090d22"/><stop offset="1" stop-color="#1c1c3b"/></linearGradient>
-    <linearGradient id="panel" x2=".8" y2="1"><stop stop-color="#634ca8"/><stop offset="1" stop-color="#291b55"/></linearGradient>
-    <linearGradient id="upper" x2=".7" y2="1"><stop stop-color="#ac64e8"/><stop offset="1" stop-color="#422b8d"/></linearGradient>
-    <linearGradient id="upper-side"><stop stop-color="#6535a4"/><stop offset=".5" stop-color="#844cd1"/><stop offset=".5" stop-color="#331e66"/><stop offset="1" stop-color="#553092"/></linearGradient>
-    <linearGradient id="cube-left" x2="0" y2="1"><stop stop-color="#bcffff"/><stop offset="1" stop-color="#25b6d9"/></linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <linearGradient id="scan-fade" x2="0" y2="1"><stop stop-color="#31eafa" stop-opacity="0"/><stop offset="1" stop-color="#31eafa" stop-opacity=".1"/></linearGradient>
-    <clipPath id="scan-clip"><path d="M28 89L108 49L188 89L188 155L108 195L28 155Z"/></clipPath>
-  </defs>
-  <style>text{font-family:Arial,Helvetica,sans-serif}.core,.stream{filter:url(#glow)}.scanner{opacity:0}</style>
-  <rect x=".5" y=".5" width="759" height="203" rx="12" fill="url(#background)" stroke="#393057"/>
-  <g transform="translate(521 1) scale(.96)"><ellipse cx="110" cy="101" rx="104" ry="94" fill="url(#ambient)"/>
-<ellipse class="shadow" cx="110" cy="181" rx="89" ry="15" fill="#030812" opacity=".65"/>
-<g class="foundation">
-  <path d="M16 139L108 185L200 139V151L108 197L16 151Z" fill="url(#side)"/>
-  <path d="M16 139L108 93L200 139L108 185Z" fill="url(#base)" stroke="#3b5983" stroke-width="1"/>
-  <path d="M108 185V197M17 143L108 188L199 143" fill="none" stroke="#2ca8bd" stroke-opacity=".45"/>
-  <path d="M34 139L108 102L182 139L108 176Z" fill="#101d35" stroke="#31516c" stroke-opacity=".4"/>
-  <path d="M45 144L108 175L171 144" fill="none" stroke="#22dce1" stroke-width="2"/>
-  <path class="stream" d="M45 144L108 175L171 144" fill="none" stroke="#dbffff" stroke-width="2.5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="248" viewBox="0 0 800 248" role="img" aria-labelledby="title desc">
+<title id="title">The Factory Road — View 3D Portfolio</title>
+<desc id="desc">An inspection robot on an illuminated conveyor. Smart Factory, Robotics and AI.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2=".4"><stop stop-color="#080f21"/><stop offset="1" stop-color="#121637"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#5958ff" stop-opacity=".55"/><stop offset="1" stop-color="#394ed8" stop-opacity="0"/></radialGradient>
+  <radialGradient id="shell" cx=".34" cy=".26" r=".75"><stop stop-color="white"/><stop offset=".5" stop-color="#e4f1ff"/><stop offset=".84" stop-color="#9ab4e2"/><stop offset="1" stop-color="#5868ae"/></radialGradient>
+  <linearGradient id="visor" x2=".25" y2="1"><stop stop-color="#263964"/><stop offset=".65" stop-color="#030b24"/><stop offset="1" stop-color="#102047"/></linearGradient>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe791"/><stop offset="1" stop-color="#ffac31"/></linearGradient>
+  <linearGradient id="plate" x2=".9" y2="1"><stop stop-color="#4c92ff"/><stop offset=".55" stop-color="#172859"/><stop offset="1" stop-color="#4486ff"/></linearGradient>
+  <linearGradient id="edge"><stop stop-color="#13163b"/><stop offset=".5" stop-color="#384c99"/><stop offset=".5" stop-color="#0b1232"/><stop offset="1" stop-color="#2d2772"/></linearGradient>
+  <pattern id="grid" width="64" height="30" patternUnits="userSpaceOnUse"><path d="M0 0 64 30M0 30 64 0" fill="none" stroke="#8496fc" stroke-opacity=".17"/></pattern>
+  <linearGradient id="fade"><stop offset=".26"/><stop offset=".82" stop-color="white"/></linearGradient>
+  <mask id="reveal"><rect width="100%" height="100%" fill="url(#fade)"/></mask>
+  <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.5"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>text{font-family:Arial,Helvetica,sans-serif}.flow{opacity:0}</style>
+<rect width="800" height="248" rx="16" fill="url(#bg)"/>
+<rect width="800" height="248" rx="16" fill="url(#grid)" mask="url(#reveal)"/>
+<g transform="translate(499 2)">
+  <ellipse cx="130" cy="118" rx="195" ry="158" fill="url(#halo)"/>
+
+<ellipse cx="130" cy="202" rx="108" ry="19" fill="#090b24"/>
+<path d="M14 163 130 216 246 163v12L130 229 14 175Z" fill="url(#edge)" stroke="#7161db"/>
+<path d="M14 163 130 110 246 163 130 216Z" fill="#272461" stroke="#ab92ff"/>
+<path d="M20 169 130 220 240 169" fill="none" stroke="#ae72ff" stroke-width="2" filter="url(#glow)"/>
+<path d="M23 149 130 199 237 149v10L130 209 23 159Z" fill="url(#edge)" stroke="#5692ff"/>
+<path d="M23 149 130 101 237 149 130 199Z" fill="url(#plate)" stroke="#76deff" stroke-width="1.6"/>
+<path d="M24 154 130 204 236 154" fill="none" stroke="#56dfff" stroke-width="2" filter="url(#glow)"/>
+<path class="flow" d="M24 154 130 204 236 154" fill="none" stroke="#fff" stroke-width="2"/>
+<g transform="translate(130 150) scale(1 .43)" fill="none">
+  <circle r="68" stroke="#7fbbff" stroke-width="2"/>
+  <circle r="76" stroke="#68faff" stroke-dasharray="45 8 6 8" stroke-width="3"/>
+  <circle r="57" fill="#0d1c42"/>
 </g>
-<g class="middle">
-  <path d="M38 104L108 139L178 104V116L108 151L38 116Z" fill="url(#side)"/>
-  <path d="M38 104L108 69L178 104L108 139Z" fill="url(#panel)" stroke="#d26fff" stroke-width="1"/>
-  <path d="M108 139V151M40 108L108 142L176 108" fill="none" stroke="#ef8dff" stroke-opacity=".55"/>
-  <path d="M63 107L86 118L143 89M86 118L86 96L110 84" fill="none" stroke="#ad8ada" stroke-opacity=".3" stroke-width="2" stroke-linejoin="round"/>
-  <path class="stream stream-two" d="M63 107L86 118L143 89" fill="none" stroke="#fcceff" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M57 106L63 103L69 106L63 109Z M137 89L143 86L149 89L143 92Z" fill="#f4aeff"/>
-  <path d="M119 117L139 107L149 112L129 122Z" fill="#211332"/>
-  <path d="M124 117L139 109L143 111L128 119Z" fill="#fa58d8"/>
+<ellipse cx="127" cy="154" rx="42" ry="12" fill="#020920"/>
+<g fill="url(#gold)" stroke="#a85d1a">
+  <rect x="98" y="144" width="26" height="15" rx="6"/>
+  <rect x="132" y="144" width="26" height="15" rx="6"/>
 </g>
-<g class="upper">
-  <path d="M56 68L108 94L160 68V78L108 104L56 78Z" fill="url(#upper-side)"/>
-  <path d="M56 68L108 42L160 68L108 94Z" fill="url(#upper)" stroke="#f098ff" stroke-width="1"/>
-  <path d="M108 94V104M58 72L108 97L158 72" fill="none" stroke="#ffb3f1" stroke-opacity=".65"/>
-  <path d="M76 68L108 52L140 68L108 84Z" fill="#672c99" stroke="#f496ff" stroke-opacity=".5"/>
-  <path d="M89 68L108 59L127 68L108 78Z" fill="#e891ff" opacity=".35"/>
-  <g class="core">
-    <path d="M92 39L108 47V66L92 58Z" fill="url(#cube-left)"/>
-    <path d="M108 47L124 39V58L108 66Z" fill="#0075b2"/>
-    <path d="M92 39L108 31L124 39L108 47Z" fill="#e9ffff"/>
-    <path d="M94 40L108 47L122 40M108 47V64" fill="none" stroke="#b8ffff" stroke-width="1" stroke-opacity=".65"/>
+<g class="float">
+  <rect x="96" y="91" width="69" height="59" rx="28" fill="url(#shell)" stroke="#98bfff"/>
+  <rect x="114" y="123" width="29" height="17" rx="6" fill="#233660"/>
+  <rect x="122" y="130" width="12" height="3" rx="1.5" fill="#72efff"/>
+  <ellipse cx="94" cy="124" rx="10" ry="18" transform="rotate(22 94 124)" fill="url(#shell)"/>
+  <g class="wave">
+    <circle cx="163" cy="118" r="9" fill="#2e4070"/>
+    <path d="M163 115Q182 88 189 100T176 128Q162 131 163 115" fill="url(#shell)"/>
+  </g>
+  <g transform="rotate(-6 130 77)">
+    <path d="M131 42V23" stroke="#788db9" stroke-width="5"/>
+    <circle cx="131" cy="21" r="6" fill="#7bfaff" filter="url(#glow)"/>
+    <rect x="76" y="34" width="108" height="82" rx="40" fill="url(#shell)" stroke="#b9d8ff"/>
+    <path d="M91 52Q111 28 155 43" fill="none" stroke="white" stroke-linecap="round" stroke-width="3"/>
+    <rect x="81" y="57" width="91" height="46" rx="21" fill="url(#visor)" stroke="#526a97" stroke-width="3"/>
+    <path d="M89 73Q95 60 112 62H146" fill="none" stroke="#6d9cd9" stroke-width="2" stroke-linecap="round"/>
+    <g class="eyes" fill="#8effff" filter="url(#glow)">
+      <rect x="103" y="71" width="9" height="18" rx="4.5"/>
+      <rect x="140" y="71" width="9" height="18" rx="4.5"/>
+    </g>
+    <ellipse cx="126" cy="101" rx="16" ry="8" fill="#e38a26"/>
+    <ellipse cx="126" cy="99" rx="17" ry="7" fill="url(#gold)"/>
+    <path d="M117 97Q122 94 130 95" fill="none" stroke="#fff5b1" stroke-width="2" stroke-linecap="round"/>
   </g>
 </g>
-<g clip-path="url(#scan-clip)"><g class="scanner"><path d="M30 83L108 122L186 83V105L108 144L30 105Z" fill="url(#scan-fade)"/><path d="M30 105L108 144L186 105" fill="none" stroke="#57f4ff" stroke-width="1.1" filter="url(#glow)"/></g></g>
+<g fill="none" stroke="#8cecff" stroke-width="1.6" stroke-linecap="round">
+  <path d="M53 68v14M46 75h14M211 117v10M206 122h10"/>
+  <path d="M188 40l6-9m2 15 11-5" stroke="#b6a0ff" stroke-width="3"/>
 </g>
-  <text x="32" y="43" fill="#a9a2c5" font-size="12" letter-spacing="2">THE FACTORY ROAD</text>
-  <text x="32" y="94" fill="#f5f1ff" font-size="32" font-weight="600">Explore my work</text>
-  <text x="32" y="128" fill="#bcb6d3" font-size="17">Smart Factory · Robotics · AI</text>
-  <rect x="32" y="151" width="174" height="36" rx="6" fill="#0c2330" stroke="#36c9dc" stroke-opacity=".65"/>
-  <text x="119" y="174" fill="#b2f4fb" font-size="14" font-weight="600" text-anchor="middle">View 3D Portfolio</text>
+</g>
+<g transform="translate(42 49)">
+  <g transform="translate(0 -15) scale(.46)">
+    <path fill="#85ebff" d="M1 12 22 1l21 11-21 11z"/>
+    <path fill="#60adff" d="m1 18 21 11 21-11v7L22 36 1 25z"/>
+    <path fill="#ac99ff" d="m1 30 21 11 21-11v3L22 44 1 33z"/>
+  </g>
+  <text x="31" fill="#95eaff" font-size="13" letter-spacing="2" font-weight="600">FORTEX66</text>
+  <text y="61" fill="#f3f8ff" font-size="46" letter-spacing="-1" font-weight="bold">The Factory Road</text>
+  <text y="94" fill="#c3d2ee" font-size="20">Smart Factory · Robotics · AI</text>
+  <g transform="translate(0 120)">
+    <rect width="187" height="44" rx="22" fill="#88e7ff"/>
+    <text x="93.5" y="28" font-size="16" text-anchor="middle" font-weight="bold" fill="#061324">View 3D Portfolio</text>
+  </g>
+</g>
 </svg>
