@@ -1,5 +1,3 @@
-Hi, I build manufacturing software with a focus on robotics and applied AI.
-
 <a href="https://fortex66.github.io/">
   <picture>
     <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="./assets/portfolio-cyberpunk-mobile-still.svg" />
