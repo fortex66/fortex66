@@ -10,56 +10,47 @@ const {createInspector} = require('./inspection_arms.cjs');
 
 const asset = name => path.join(__dirname, '..', 'assets', name);
 
-function inspection({arms, lenses, target, active, exposure}, gentle, edges) {
-  const y = target.y;
-  const scan = active * (gentle ? .6 : 1);
-  const lamps = gentle ? .10 + .10 * exposure : .08 + .43 * exposure;
-  const probes = lenses.map(lens => {
-    // The station measures each pair together across the car's centreline.
-    const x = lens.x > 400 ? target.x : 800 - target.x;
-    return `
-    <path d="M${lens.x} ${lens.y} L${x} ${y-8} V${y+8}Z" fill="#5feaff" opacity=".20"/>
-    <path d="M${lens.x} ${lens.y} L${x} ${y}" stroke="#89faff" stroke-width="1.6" opacity=".82"/>
-    <circle cx="${lens.x}" cy="${lens.y}" r="${17 + 8 * exposure}" fill="url(#beam)"/>
-    <circle cx="${x}" cy="${y}" r="13" fill="url(#beam)"/>
-    <circle cx="${x}" cy="${y}" r="${2 + 1.5 * exposure}" fill="#ecffff"/>`;
-  }).join('');
+// Glare is centred on the projected headlamp cores, even as the car rolls
+// towards the camera. Ground contact follows the tyres on the carrier.
+function inspection({assembly, lenses, lamp, lights, travel, fade}, gentle) {
+  const magnification = (lamp.x - 400) / 100.64;
+  const glow = lights * (gentle ? .63 : 1);
+  const lamps = [lamp.x, 800 - lamp.x].map(x => `
+    <g transform="translate(${x} ${lamp.y}) scale(${magnification})">
+      <ellipse rx="70" ry="48" opacity=".29"/>
+      <ellipse rx="42" ry="17" opacity=".64"/>
+      <ellipse rx="81" ry="3" opacity=".33"/>
+      <ellipse cx="-14" rx="10" ry="10"/><ellipse rx="10" ry="10"/><ellipse cx="14" rx="10" ry="10"/>
+    </g>`).join('');
+  const sensors = lenses.map(({x, y, power}) => `
+    <circle cx="${x}" cy="${y}" r="11" opacity="${power * .66}" fill="url(#sensor)"/>`).join('');
   return `
-  <image width="800" height="460" xlink:href="data:image/png;base64,${arms.toString('base64')}"/>
   <defs>
-    <linearGradient id="trail" x2="0" y2="1">
-      <stop stop-color="white" stop-opacity="0"/>
-      <stop offset=".75" stop-color="white" stop-opacity=".84"/>
-      <stop offset="1" stop-color="white"/>
-    </linearGradient>
-    <mask id="slice" maskUnits="userSpaceOnUse" x="240" y="135" width="320" height="260">
-      <rect transform="translate(0 ${y})" x="240" y="-115" width="320" height="115" fill="url(#trail)"/>
-    </mask>
-    <radialGradient id="beam">
-      <stop stop-color="#ceffff"/><stop offset=".24" stop-color="#36f6ff" stop-opacity=".72"/>
-      <stop offset="1" stop-color="#00c7ff" stop-opacity="0"/>
+    <radialGradient id="contact">
+      <stop offset=".46" stop-color="#030913" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#020811" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="laser">
-      <stop stop-color="#38ffff" stop-opacity="0"/>
-      <stop offset=".16" stop-color="#80ffff"/>
-      <stop offset=".5" stop-color="white"/>
-      <stop offset=".84" stop-color="#80ffff"/>
-      <stop offset="1" stop-color="#38ffff" stop-opacity="0"/>
-    </linearGradient>
+    <radialGradient id="glare">
+      <stop stop-color="white"/><stop offset=".34" stop-color="#e3f4ff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#b3dfff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sensor">
+      <stop stop-color="#ff714a"/><stop offset="1" stop-color="#ff3517" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <g opacity="${scan}">
-    <image width="800" height="460" xlink:href="data:image/png;base64,${edges}" mask="url(#slice)"/>
-    <g transform="translate(0 ${y})">
-      <ellipse cx="400" rx="212" ry="13" fill="url(#beam)" opacity=".8"/>
-      <path stroke="url(#laser)" stroke-width="2.8" d="M219 0H581"/>
-    </g>
-    ${probes}
+  <ellipse cx="400" cy="${358 + 59*travel}" rx="${179*magnification}" ry="42" fill="url(#contact)"/>
+  <ellipse cx="400" cy="${369 + 59*travel}" rx="${166*magnification}" ry="23" fill="url(#contact)"/>
+  <g fill="url(#glare)" opacity="${glow * .28}">
+    <ellipse cx="293" cy="422" rx="89" ry="28"/>
+    <ellipse cx="507" cy="422" rx="89" ry="28"/>
   </g>
-  <g opacity="${lamps}" fill="url(#beam)">
-    <ellipse cx="300" cy="296" rx="65" ry="22"/>
-    <ellipse cx="500" cy="296" rx="65" ry="22"/>
-    <ellipse cx="400" cy="285" rx="130" ry="12"/>
-  </g>`;
+  <image width="800" height="460" xlink:href="data:image/png;base64,${assembly.toString('base64')}"/>
+  ${sensors}
+  <g fill="url(#glare)" opacity="${glow}">
+    ${lamps}
+    <ellipse cx="400" cy="${lamp.y - 11*magnification}" rx="${146*magnification}" ry="13" opacity=".28"/>
+  </g>
+  <rect width="800" height="460" fill="#070e1b" opacity="${1-fade}"/>`;
 }
 
 function banner(mobile, line, effect) {
@@ -82,7 +73,7 @@ function banner(mobile, line, effect) {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
 <title id="title">The Factory Road — View 3D Portfolio</title>
-<desc id="desc">Industrial robots inspect a car on the assembly line. Smart Factory, Robotics and AI.</desc>
+<desc id="desc">Robots scan the car and retract before it rolls forward with its headlights on. Smart Factory, Robotics and AI.</desc>
 <defs>
   <clipPath id="frame"><rect width="${width}" height="${height}" rx="17"/></clipPath>
   ${shade}
@@ -113,20 +104,20 @@ function banner(mobile, line, effect) {
 </svg>`;
 }
 
-async function render(inspector, mobile, gentle, line, edges) {
+async function render(inspector, mobile, gentle, line) {
   const density = mobile ? 144 : 99;
   const width = mobile ? 800 : 1320;
   const height = mobile ? 728 : 440;
-  const count = gentle ? 160 : 120;
-  const delay = gentle ? 65 : 50;
+  const count = 200;
+  const delay = gentle ? 70 : 40;
   const frames = [];
   for (let i = 0; i < count; i++) {
-    const pose = await inspector.frame(i / count);
-    const svg = banner(mobile, line, inspection(pose, gentle, edges));
+    const pose = await inspector.frame(i / count, gentle);
+    const svg = banner(mobile, line, inspection(pose, gentle));
     const frame = await sharp(Buffer.from(svg), {density}).ensureAlpha().raw().toBuffer();
     frames.push(frame);
   }
-  const name = 'factory-inspection' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
+  const name = 'factory-release' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
   const raw = {width, height: height * count, pageHeight: height, channels: 4};
   const output = await sharp(Buffer.concat(frames), {raw})
     .webp({loop: 0, delay: Array(count).fill(delay), quality: 81, effort: 4, mixed: true})
@@ -141,15 +132,14 @@ async function render(inspector, mobile, gentle, line, edges) {
 }
 
 async function main() {
-  // Use PNG inside the SVG template so librsvg can decode both passes.
+  // Use PNG inside the SVG template for the stationary factory background.
   const line = (await sharp(asset('inspection-line.webp')).png().toBuffer()).toString('base64');
-  const edges = (await fs.readFile(asset('inspection-edges.png'))).toString('base64');
   const root = process.env.FACTORY_ROOT || path.resolve(__dirname, '../../fortex66.github.io');
   const inspector = await createInspector(root);
   try {
     for (const mobile of [false, true]) {
-      await render(inspector, mobile, false, line, edges);
-      await render(inspector, mobile, true, line, edges);
+      await render(inspector, mobile, false, line);
+      await render(inspector, mobile, true, line);
     }
   } finally {
     inspector.close();
