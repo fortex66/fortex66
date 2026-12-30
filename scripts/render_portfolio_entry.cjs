@@ -1,24 +1,31 @@
-// From the repository root, with Node.js 22+ and Arial or Liberation Sans:
-// npm install --no-save --package-lock=false sharp@0.35.5
+// The banner only needs the four WebPs. To regenerate, use Node 22+ with
+// Arial or Liberation Sans and fortex66/fortex66.github.io at 120687b7bb11
+// in a sibling directory (or set FACTORY_ROOT to that checkout).
+// npm install --no-save --package-lock=false sharp@0.35.5 node-gles-webgl2@0.5.2
 // node scripts/render_portfolio_entry.cjs
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const sharp = require('sharp');
+const {createInspector} = require('./inspection_arms.cjs');
 
 const asset = name => path.join(__dirname, '..', 'assets', name);
-const clamp = t => Math.max(0, Math.min(1, t));
 
-function inspection(phase, gentle, edges) {
-  // The two render passes share the same 800 x 460 scene coordinates.
-  // A single clock drives the edge mask and the cyan light across the car.
-  const t = clamp(phase / (gentle ? 0.87 : 0.68));
-  const y = (130 + 276 * (0.65 * t + 0.35 * t * t * (3 - 2 * t))).toFixed(2);
-  const fade = clamp(t * 9) * clamp((1 - t) * 6);
-  const scan = fade * (gentle ? 0.58 : 1);
-  const lamps = gentle
-    ? 0.17 + 0.08 * Math.cos(2 * Math.PI * (phase - 0.82))
-    : 0.9 * clamp((phase - 0.57) / 0.13) * clamp((0.96 - phase) / 0.26);
+function inspection({arms, lenses, target, active, exposure}, gentle, edges) {
+  const y = target.y;
+  const scan = active * (gentle ? .6 : 1);
+  const lamps = gentle ? .10 + .10 * exposure : .08 + .43 * exposure;
+  const probes = lenses.map(lens => {
+    // The station measures each pair together across the car's centreline.
+    const x = lens.x > 400 ? target.x : 800 - target.x;
+    return `
+    <path d="M${lens.x} ${lens.y} L${x} ${y-8} V${y+8}Z" fill="#5feaff" opacity=".20"/>
+    <path d="M${lens.x} ${lens.y} L${x} ${y}" stroke="#89faff" stroke-width="1.6" opacity=".82"/>
+    <circle cx="${lens.x}" cy="${lens.y}" r="${17 + 8 * exposure}" fill="url(#beam)"/>
+    <circle cx="${x}" cy="${y}" r="13" fill="url(#beam)"/>
+    <circle cx="${x}" cy="${y}" r="${2 + 1.5 * exposure}" fill="#ecffff"/>`;
+  }).join('');
   return `
+  <image width="800" height="460" xlink:href="data:image/png;base64,${arms.toString('base64')}"/>
   <defs>
     <linearGradient id="trail" x2="0" y2="1">
       <stop stop-color="white" stop-opacity="0"/>
@@ -46,8 +53,7 @@ function inspection(phase, gentle, edges) {
       <ellipse cx="400" rx="212" ry="13" fill="url(#beam)" opacity=".8"/>
       <path stroke="url(#laser)" stroke-width="2.8" d="M219 0H581"/>
     </g>
-    <ellipse cx="246" cy="173" rx="22" ry="22" fill="url(#beam)"/>
-    <ellipse cx="554" cy="173" rx="22" ry="22" fill="url(#beam)"/>
+    ${probes}
   </g>
   <g opacity="${lamps}" fill="url(#beam)">
     <ellipse cx="300" cy="296" rx="65" ry="22"/>
@@ -89,7 +95,8 @@ function banner(mobile, line, effect) {
   <rect width="100%" height="100%" fill="#080f1c"/>
   <g transform="${scene}">
     <image width="800" height="460" xlink:href="data:image/png;base64,${line}"/>
-    <rect width="800" height="460" fill="url(#vignette)"/>${effect}
+    ${effect}
+    <rect width="800" height="460" fill="url(#vignette)"/>
   </g>
   <rect width="100%" height="100%" fill="url(#shade)"/>${mark}
   <g transform="translate(${mobile ? '200 240' : '43 137'})" text-anchor="${mobile ? 'middle' : 'start'}">
@@ -106,25 +113,23 @@ function banner(mobile, line, effect) {
 </svg>`;
 }
 
-async function render(mobile, gentle, line, edges) {
-  // Keep the overlay and text crisp at typical GitHub desktop and phone sizes.
+async function render(inspector, mobile, gentle, line, edges) {
   const density = mobile ? 144 : 99;
   const width = mobile ? 800 : 1320;
   const height = mobile ? 728 : 440;
   const count = gentle ? 160 : 120;
   const delay = gentle ? 65 : 50;
   const frames = [];
-  // Start on the windshield, including in clients that only show frame one.
   for (let i = 0; i < count; i++) {
-    const phase = ((i + Math.round(count * 0.22)) % count) / count;
-    const svg = banner(mobile, line, inspection(phase, gentle, edges));
+    const pose = await inspector.frame(i / count);
+    const svg = banner(mobile, line, inspection(pose, gentle, edges));
     const frame = await sharp(Buffer.from(svg), {density}).ensureAlpha().raw().toBuffer();
     frames.push(frame);
   }
-  const name = 'factory-line' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
+  const name = 'factory-inspection' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
   const raw = {width, height: height * count, pageHeight: height, channels: 4};
   const output = await sharp(Buffer.concat(frames), {raw})
-    .webp({loop: 0, delay: Array(count).fill(delay), quality: 88, effort: 4, mixed: true})
+    .webp({loop: 0, delay: Array(count).fill(delay), quality: 81, effort: 4, mixed: true})
     .toFile(asset(name));
   // The encoder can merge identical frames. Check playback on the saved file.
   const info = await sharp(asset(name)).metadata();
@@ -139,9 +144,15 @@ async function main() {
   // Use PNG inside the SVG template so librsvg can decode both passes.
   const line = (await sharp(asset('inspection-line.webp')).png().toBuffer()).toString('base64');
   const edges = (await fs.readFile(asset('inspection-edges.png'))).toString('base64');
-  for (const mobile of [false, true]) {
-    await render(mobile, false, line, edges);
-    await render(mobile, true, line, edges);
+  const root = process.env.FACTORY_ROOT || path.resolve(__dirname, '../../fortex66.github.io');
+  const inspector = await createInspector(root);
+  try {
+    for (const mobile of [false, true]) {
+      await render(inspector, mobile, false, line, edges);
+      await render(inspector, mobile, true, line, edges);
+    }
+  } finally {
+    inspector.close();
   }
 }
 
