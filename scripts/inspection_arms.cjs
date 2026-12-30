@@ -10,6 +10,7 @@ const ramp = (t, start, end) => {
   return u * u * (3 - 2 * u);
 };
 
+const {createFactory} = require('./factory_background.cjs');
 const {createVehicle} = require('./inspection_vehicle.cjs');
 
 // Times, paired wrist positions and surface targets in metres in the bay.
@@ -24,13 +25,36 @@ const stops = [
   [.646, 1,    [2.42, 1.65,-2.24], [1.43, 1.36, -1.65]]
 ];
 
-function robotController(THREE, mount, i, z) {
-  const head = mount.getObjectByName('Optical head');
+function armSolver(THREE, mount, head) {
   const shoulder = mount.getObjectByName('Shoulder');
   const elbow = mount.getObjectByName('Elbow');
   const pivot = shoulder.parent;
-  const side = Math.sign(mount.position.x);
   const up = new THREE.Vector3(0,1,0);
+  return (wrist, mark) => {
+    const direction = wrist.clone().sub(mark).normalize();
+    // Solve the two rigid links in the local shoulder plane, with the
+    // turntable mounted to a stationary plinth and both lenses level.
+    head.position.copy(wrist).sub(mount.position).divideScalar(mount.scale.x);
+    const {x,y,z:depth} = head.position;
+    const run = Math.hypot(x,depth), rise = y - pivot.position.y;
+    const d = Math.hypot(run,rise), upper = 1.82, lower = 2.24;
+    if (!(d >= Math.abs(upper-lower) && d <= upper+lower)) {
+      throw new RangeError(`Unreachable ${head.name} at ${d} m`);
+    }
+    const angle = Math.atan2(rise,run) + Math.acos((upper*upper+d*d-lower*lower)/(2*upper*d));
+    pivot.rotation.y = Math.atan2(-depth,x);
+    shoulder.rotation.z = angle;
+    elbow.position.set(upper*Math.cos(angle),upper*Math.sin(angle),0);
+    elbow.rotation.z = Math.atan2(rise-elbow.position.y,run-elbow.position.x);
+    head.quaternion.setFromUnitVectors(up,direction);
+    head.rotateY(Math.atan2(direction.x,direction.z));
+  };
+}
+
+function robotController(THREE, mount, i, z) {
+  const side = Math.sign(mount.position.x);
+  const head = mount.getObjectByName('Optical head');
+  const solve = armSolver(THREE, mount, head);
   const led = head.getObjectByName('Stereo illuminators').children[0];
   led.material = led.material.clone();
   const lit = new THREE.Color(0xff5034);
@@ -45,22 +69,7 @@ function robotController(THREE, mount, i, z) {
     const u = ramp(t, from, to);
     const wrist = mirrored(start).lerp(mirrored(end), u);
     const mark = mirrored(a).lerp(mirrored(target), u);
-    const direction = wrist.clone().sub(mark).normalize();
-
-    // Solve the two rigid links in the local shoulder plane, with the
-    // turntable mounted to a stationary plinth and both lenses level.
-    head.position.copy(wrist).sub(mount.position).divideScalar(mount.scale.x);
-    const {x,y,z:depth} = head.position;
-    const run = Math.hypot(x,depth), rise = y - pivot.position.y;
-    const d = Math.hypot(run,rise), upper = 1.82, lower = 2.24;
-    const angle = Math.atan2(rise,run) + Math.acos((upper*upper+d*d-lower*lower)/(2*upper*d));
-    pivot.rotation.y = Math.atan2(-depth,x);
-    shoulder.rotation.z = angle;
-    elbow.position.set(upper*Math.cos(angle),upper*Math.sin(angle),0);
-    elbow.rotation.z = Math.atan2(rise-elbow.position.y,run-elbow.position.x);
-    head.quaternion.setFromUnitVectors(up,direction);
-    head.rotateY(Math.atan2(direction.x,direction.z));
-
+    solve(wrist, mark);
     const capture = ramp(t,to-.021,to) * (1-ramp(t,to,until+.008));
     const power = (1-ramp(t,.487,.51)) * (gentle ? .54 : .8) * (.86+.32*capture);
     led.material.color.set(0x253b45).lerp(lit,power);
@@ -73,9 +82,10 @@ function robotController(THREE, mount, i, z) {
 function cycle(t) {
   // A short, local dip to black joins successive vehicles without reversing.
   const fade = 1 - ramp(t, .925, .964) + ramp(t, .964, 1);
-  const phase = t >= .964 ? 0 : t;
+  const lineTime = t >= .964 ? t - 1 : t;
+  const phase = Math.max(0, lineTime);
   return {
-    phase, fade,
+    phase, fade, lineTime,
     lights: ramp(phase, .681, .725),
     travel: .62 * ramp(phase, .749, .914)
   };
@@ -90,6 +100,21 @@ async function createInspector(root) {
   const standard = studioPaint();
   const paint = hallFinish(standard(0xffffff,.35,.32).clone());
   paint.vertexColors = true;
+  // Two side lights inside the inspection booth. The reflection travels
+  // around the castings and turned edges as each joint rotates.
+  const lightHall = paint.onBeforeCompile;
+  paint.onBeforeCompile = shader => {
+    lightHall(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 sideLight = normalize(vec3(-sign(vHallPoint.x)*.72,.54,-.45));
+      float lobe = max(0.,dot(R,sideLight));
+      float booth = 1.-smoothstep(-100.,-96.,vHallPoint.z);
+      float highlight = .52*pow(lobe,36.)+.16*pow(lobe,6.);
+      vec3 edgeLight = vec3(.71,.86,1.)*gloss*(highlight+.22*rim);
+      outgoingLight += booth*(edgeLight + .24*base*max(0.,dot(N,sideLight)));
+      #include <opaque_fragment>
+    `);
+  };
   const kit = {
     standard, batchStatic,
     batchEnamel: (group, cast) => batchEnamel(group, paint, cast),
@@ -129,10 +154,18 @@ async function createInspector(root) {
   scene.add(pair);
   buildAuxiliaryArms(pair, kit, 10);
   const robots = pair.children.map((mount, i) => robotController(THREE, mount, i, z));
-  scene.fog = new THREE.FogExp2(0x40516a, .009);
+  const factory = createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, armSolver, ramp});
+  scene.fog = new THREE.FogExp2(0x40516a, .026);
   const camera = new THREE.PerspectiveCamera(41, 800/460, .16, 196);
   camera.position.set(0, 2, z - 6.2);
   camera.lookAt(0, 1.36, z);
+  // Mirror the camera across the floor. Only the lower portion of the
+  // image needs a second pass, at half resolution for the brushed finish.
+  const mirror = camera.clone();
+  mirror.position.y = -camera.position.y;
+  mirror.lookAt(0, -1.36, z);
+  const floor = {width:400, height:120, channels:4};
+  const reflected = Buffer.alloc(floor.width * floor.height * floor.channels);
   const width = 1600, height = 920;
   const gl = createWebGLRenderingContext({width, height, majorVersion: 3});
   const canvas = {width, height, style: {}, addEventListener() {}, removeEventListener() {}};
@@ -147,14 +180,25 @@ async function createInspector(root) {
   }
   return {
     async frame(t, gentle) {
-      const {phase, fade, lights, travel} = cycle(t);
+      const {phase, fade, lights, travel, lineTime} = cycle(t);
+      factory(lineTime, gentle);
       const probes = robots.map(position => position(phase, gentle));
       const lamp = vehicle(probes, lights, travel);
       renderer.render(scene, camera);
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-      const assembly = await sharp(pixels, {raw: {width, height, channels: 4}})
-        .flip().resize(800, 460).png().toBuffer();
-      return {assembly, lights, travel, fade, lamp: project(lamp),
+      renderer.setViewport(0, 0, 400, 230);
+      renderer.setScissor(0, 110, floor.width, floor.height);
+      renderer.setScissorTest(true);
+      renderer.render(scene, mirror);
+      gl.readPixels(0, 110, floor.width, floor.height, gl.RGBA, gl.UNSIGNED_BYTE, reflected);
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, width, height);
+      // WebGL returns rows bottom-up, already in reflection order.
+      const [assembly, reflection] = await Promise.all([
+        sharp(pixels, {raw: {width, height, channels: 4}}).flip().resize(800, 460).png().toBuffer(),
+        sharp(reflected, {raw: floor}).blur(1.7).png().toBuffer()
+      ]);
+      return {assembly, reflection, lights, travel, fade, lamp: project(lamp),
         lenses: probes.map(p => ({...project(p.eye), power: p.power}))};
     },
     close() { gl.destroy(); }

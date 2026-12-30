@@ -3,7 +3,6 @@
 // in a sibling directory (or set FACTORY_ROOT to that checkout).
 // npm install --no-save --package-lock=false sharp@0.35.5 node-gles-webgl2@0.5.2
 // node scripts/render_portfolio_entry.cjs
-const fs = require('node:fs/promises');
 const path = require('node:path');
 const sharp = require('sharp');
 const {createInspector} = require('./inspection_arms.cjs');
@@ -12,7 +11,7 @@ const asset = name => path.join(__dirname, '..', 'assets', name);
 
 // Glare is centred on the projected headlamp cores, even as the car rolls
 // towards the camera. Ground contact follows the tyres on the carrier.
-function inspection({assembly, lenses, lamp, lights, travel, fade}, gentle) {
+function inspection({assembly, reflection, lenses, lamp, lights, travel, fade}, gentle) {
   const magnification = (lamp.x - 400) / 100.64;
   const glow = lights * (gentle ? .63 : 1);
   const lamps = [lamp.x, 800 - lamp.x].map(x => `
@@ -26,6 +25,9 @@ function inspection({assembly, lenses, lamp, lights, travel, fade}, gentle) {
     <circle cx="${x}" cy="${y}" r="11" opacity="${power * .66}" fill="url(#sensor)"/>`).join('');
   return `
   <defs>
+    <clipPath id="aisles">
+      <path d="M0 220H351L165 460H0Z M800 220H449L635 460H800Z"/>
+    </clipPath>
     <radialGradient id="contact">
       <stop offset=".46" stop-color="#030913" stop-opacity=".95"/>
       <stop offset="1" stop-color="#020811" stop-opacity="0"/>
@@ -38,6 +40,15 @@ function inspection({assembly, lenses, lamp, lights, travel, fade}, gentle) {
       <stop stop-color="#ff714a"/><stop offset="1" stop-color="#ff3517" stop-opacity="0"/>
     </radialGradient>
   </defs>
+  <g clip-path="url(#aisles)">
+    <image y="220" width="800" height="240" opacity=".41" xlink:href="data:image/png;base64,${reflection.toString('base64')}"/>
+    <g fill="url(#contact)" opacity=".82">
+      <ellipse cx="78" cy="434" rx="128" ry="38"/>
+      <ellipse cx="722" cy="434" rx="128" ry="38"/>
+      <ellipse cx="115" cy="334" rx="93" ry="26"/>
+      <ellipse cx="685" cy="334" rx="93" ry="26"/>
+    </g>
+  </g>
   <ellipse cx="400" cy="${358 + 59*travel}" rx="${179*magnification}" ry="42" fill="url(#contact)"/>
   <ellipse cx="400" cy="${369 + 59*travel}" rx="${166*magnification}" ry="23" fill="url(#contact)"/>
   <g fill="url(#glare)" opacity="${glow * .28}">
@@ -73,7 +84,7 @@ function banner(mobile, line, effect) {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
 <title id="title">The Factory Road — View 3D Portfolio</title>
-<desc id="desc">Robots scan the car and retract before it rolls forward with its headlights on. Smart Factory, Robotics and AI.</desc>
+<desc id="desc">Robots inspect a car while an overhead carrier moves a body shell across the factory. Smart Factory, Robotics and AI.</desc>
 <defs>
   <clipPath id="frame"><rect width="${width}" height="${height}" rx="17"/></clipPath>
   ${shade}
@@ -117,7 +128,7 @@ async function render(inspector, mobile, gentle, line) {
     const frame = await sharp(Buffer.from(svg), {density}).ensureAlpha().raw().toBuffer();
     frames.push(frame);
   }
-  const name = 'factory-release' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
+  const name = 'factory-floor' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
   const raw = {width, height: height * count, pageHeight: height, channels: 4};
   const output = await sharp(Buffer.concat(frames), {raw})
     .webp({loop: 0, delay: Array(count).fill(delay), quality: 81, effort: 4, mixed: true})

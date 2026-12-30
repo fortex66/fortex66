@@ -6,6 +6,25 @@ function instrument(material, uniforms) {
   material.customProgramCacheKey = () => key + ':profile-scan';
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer);
+    if (key === 'vehicle') shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // Reuse hallFinish's roof intersection for the two pairs of strip lights.
+      float stripGap = min(abs(xRoof-1.12),abs(xRoof-2.63));
+      float rail = (1.-smoothstep(.016,.148+blur,stripGap))*smoothstep(.3,.8,R.y);
+      rail *= .07+.93*smoothstep(.27,.53,abs(mod(roof.y,1.6)-.8));
+      vec3 coat = outgoingLight * (.81 + .13 * N.y) + vec3(.36,.41,.46)*rail;
+      coat += vec3(.05,.063,.078) * (1.-smoothstep(.05,.42,abs(abs(R.x)-.31)));
+      // Project the view ray to the front headrests behind the tinted glass.
+      vec3 ray = vHallPoint-cameraPosition;
+      float h = smoothstep(1.52,2.11,vHallPoint.y);
+      vec2 seat = vHallPoint.xy + ray.xy * mix(.96,.27,h)/max(.2,ray.z);
+      vec2 gap = max(abs(vec2(abs(seat.x),seat.y)-vec2(.43,1.706))-vec2(.103,.055),0.);
+      float shade = smoothstep(.034,.093,length(gap))*smoothstep(1.485,1.68,seat.y);
+      vec3 tint = vec3(.013,.026,.047)*(.38+.42*shade+.9*h);
+      tint *= 1.-.42*(1.-smoothstep(.112,.17,abs(seat.x)))*smoothstep(1.99,2.03,seat.y);
+      tint += vec3(.37,.46,.53)*rail + vec3(.039,.056,.076)*smoothstep(1.57,2.85,xRoof);
+      outgoingLight = mix(coat,tint,glossCoat);
+      #include <opaque_fragment>
+    `);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = 'varying vec3 measuredPoint;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
