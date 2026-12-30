@@ -115,11 +115,12 @@ function createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, 
       solve(new THREE.Vector3(s*x,y,p),new THREE.Vector3(s*(x-.48),y-.72,p));
     };
   });
-  return (t, gentle) => {
+  function update(t, gentle) {
     cradle.position.x = -4.55 + t*10.2;
     rearHeads.forEach(move => move(t,gentle));
     grippers.forEach(move => move(t));
-  };
+  }
+  return {update, mounts: [...near.children, ...far.children]};
 }
 
 module.exports = {createFactory};

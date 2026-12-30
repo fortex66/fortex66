@@ -156,14 +156,18 @@ async function createInspector(root) {
   const robots = pair.children.map((mount, i) => robotController(THREE, mount, i, z));
   const factory = createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, armSolver, ramp});
   scene.fog = new THREE.FogExp2(0x40516a, .026);
-  const camera = new THREE.PerspectiveCamera(41, 800/460, .16, 196);
-  camera.position.set(0, 2, z - 6.2);
-  camera.lookAt(0, 1.36, z);
+  // Match the open inspection bay in inspection-line.webp. Raise the
+  // sightline over the finished roof to show the body on the next jig.
+  const aimHeight = 1.72;
+  const camera = new THREE.PerspectiveCamera(44.5, 800/460, .16, 196);
+  camera.position.set(0, 3.5, z - 7.45);
+  camera.lookAt(0, aimHeight, z);
+  camera.updateMatrixWorld();
   // Mirror the camera across the floor. Only the lower portion of the
   // image needs a second pass, at half resolution for the brushed finish.
   const mirror = camera.clone();
   mirror.position.y = -camera.position.y;
-  mirror.lookAt(0, -1.36, z);
+  mirror.lookAt(0, -aimHeight, z);
   const floor = {width:400, height:120, channels:4};
   const reflected = Buffer.alloc(floor.width * floor.height * floor.channels);
   const width = 1600, height = 920;
@@ -178,10 +182,21 @@ async function createInspector(root) {
     p.project(camera);
     return {x: (1 + p.x) * 400, y: (1 - p.y) * 230};
   }
+  // Keep contact shadows attached to the plinths and the moving nose.
+  const bases = [...pair.children, ...factory.mounts].map(mount => {
+    const foot = mount.getWorldPosition(new THREE.Vector3());
+    const {x,y} = project(foot.clone());
+    const radius = 1.24 * mount.scale.x;
+    const rx = x - project(foot.clone().setX(foot.x+radius)).x;
+    const ry = y - project(foot.clone().setZ(foot.z+radius)).y;
+    return {x,y,rx,ry};
+  });
+  const deck = depth => project(new THREE.Vector3(0, .66, z-depth)).y;
+  const lightPoolY = deck(2.83);
   return {
     async frame(t, gentle) {
       const {phase, fade, lights, travel, lineTime} = cycle(t);
-      factory(lineTime, gentle);
+      factory.update(lineTime, gentle);
       const probes = robots.map(position => position(phase, gentle));
       const lamp = vehicle(probes, lights, travel);
       renderer.render(scene, camera);
@@ -198,7 +213,8 @@ async function createInspector(root) {
         sharp(pixels, {raw: {width, height, channels: 4}}).flip().resize(800, 460).png().toBuffer(),
         sharp(reflected, {raw: floor}).blur(1.7).png().toBuffer()
       ]);
-      return {assembly, reflection, lights, travel, fade, lamp: project(lamp),
+      return {assembly, reflection, lights, fade, lamp: project(lamp),
+        bases, contactY: deck(2.1 + travel), lightPoolY,
         lenses: probes.map(p => ({...project(p.eye), power: p.power}))};
     },
     close() { gl.destroy(); }

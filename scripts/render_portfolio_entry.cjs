@@ -11,7 +11,7 @@ const asset = name => path.join(__dirname, '..', 'assets', name);
 
 // Glare is centred on the projected headlamp cores, even as the car rolls
 // towards the camera. Ground contact follows the tyres on the carrier.
-function inspection({assembly, reflection, lenses, lamp, lights, travel, fade}, gentle) {
+function inspection({assembly, reflection, lenses, lamp, lights, bases, contactY, lightPoolY, fade}, gentle) {
   const magnification = (lamp.x - 400) / 100.64;
   const glow = lights * (gentle ? .63 : 1);
   const lamps = [lamp.x, 800 - lamp.x].map(x => `
@@ -22,11 +22,11 @@ function inspection({assembly, reflection, lenses, lamp, lights, travel, fade}, 
       <ellipse cx="-14" rx="10" ry="10"/><ellipse rx="10" ry="10"/><ellipse cx="14" rx="10" ry="10"/>
     </g>`).join('');
   const sensors = lenses.map(({x, y, power}) => `
-    <circle cx="${x}" cy="${y}" r="11" opacity="${power * .66}" fill="url(#sensor)"/>`).join('');
+    <circle cx="${x}" cy="${y}" r="${11*magnification}" opacity="${power * .66}" fill="url(#sensor)"/>`).join('');
   return `
   <defs>
     <clipPath id="aisles">
-      <path d="M0 220H351L165 460H0Z M800 220H449L635 460H800Z"/>
+      <path d="M0 220H344L240 460H0Z M800 220H456L560 460H800Z"/>
     </clipPath>
     <radialGradient id="contact">
       <stop offset=".46" stop-color="#030913" stop-opacity=".95"/>
@@ -43,17 +43,16 @@ function inspection({assembly, reflection, lenses, lamp, lights, travel, fade}, 
   <g clip-path="url(#aisles)">
     <image y="220" width="800" height="240" opacity=".41" xlink:href="data:image/png;base64,${reflection.toString('base64')}"/>
     <g fill="url(#contact)" opacity=".82">
-      <ellipse cx="78" cy="434" rx="128" ry="38"/>
-      <ellipse cx="722" cy="434" rx="128" ry="38"/>
-      <ellipse cx="115" cy="334" rx="93" ry="26"/>
-      <ellipse cx="685" cy="334" rx="93" ry="26"/>
+      ${bases.map(({x,y,rx,ry}) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('')}
     </g>
   </g>
-  <ellipse cx="400" cy="${358 + 59*travel}" rx="${179*magnification}" ry="42" fill="url(#contact)"/>
-  <ellipse cx="400" cy="${369 + 59*travel}" rx="${166*magnification}" ry="23" fill="url(#contact)"/>
-  <g fill="url(#glare)" opacity="${glow * .28}">
-    <ellipse cx="293" cy="422" rx="89" ry="28"/>
-    <ellipse cx="507" cy="422" rx="89" ry="28"/>
+  <g transform="translate(400 ${contactY}) scale(${magnification})" fill="url(#contact)">
+    <ellipse cy="-12" rx="178" ry="54"/>
+    <ellipse rx="165" ry="32"/>
+  </g>
+  <g transform="translate(400 ${lightPoolY}) scale(${magnification})" fill="url(#glare)" opacity="${glow * .28}">
+    <ellipse cx="-100" rx="89" ry="28"/>
+    <ellipse cx="100" rx="89" ry="28"/>
   </g>
   <image width="800" height="460" xlink:href="data:image/png;base64,${assembly.toString('base64')}"/>
   ${sensors}
@@ -128,7 +127,7 @@ async function render(inspector, mobile, gentle, line) {
     const frame = await sharp(Buffer.from(svg), {density}).ensureAlpha().raw().toBuffer();
     frames.push(frame);
   }
-  const name = 'factory-floor' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
+  const name = 'factory-wide' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
   const raw = {width, height: height * count, pageHeight: height, channels: 4};
   const output = await sharp(Buffer.concat(frames), {raw})
     .webp({loop: 0, delay: Array(count).fill(delay), quality: 81, effort: 4, mixed: true})
