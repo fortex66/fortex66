@@ -1,5 +1,5 @@
 // All distances are in the same station coordinates as the inspection heads.
-function createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, armSolver, ramp}) {
+function createFactory({THREE, kit, scene, z, pitch, buildVehicle, buildAuxiliaryArms, armSolver, ramp}) {
   const line = new THREE.Group();
   line.position.z = z;
   scene.add(line);
@@ -17,11 +17,10 @@ function createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, 
   const bridge = 13.5;
   for (const s of [-1, 1]) {
     const rail = bridge + s * 1.21;
-    box(frame, 23,.22,.19,graphite,0,5.91,rail);
-    box(frame, 23,.062,.27,steel,0,6.05,rail);
-    box(frame, 23,.052,.25,hazard,0,5.79,rail);
-    box(frame, .24,7.25,.23,steel,s*7.4,3.625,rail);
-    for (let i=-4; i<=4; i++) {
+    box(frame, 38,.22,.19,graphite,0,5.91,rail);
+    box(frame, 38,.062,.27,steel,0,6.05,rail);
+    box(frame, 38,.052,.25,hazard,0,5.79,rail);
+    for (let i=-7; i<=7; i++) {
       box(frame,.08,1.82,.09,steel,i*2.52,6.96,rail);
       box(frame,1.52,.045,.12,lamp,i*2.52,5.74,rail);
     }
@@ -45,15 +44,29 @@ function createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, 
   shell.rotation.y = Math.PI / 2;
   cradle.add(shell);
   cradle.position.z = bridge;
+  // One hanger pitch per loop. The outer copies enter and leave beyond
+  // the frustum instead of rewinding the carrier above the inspection bay.
+  const hangers = [cradle.clone(), cradle, cradle.clone()];
+  line.add(hangers[0], hangers[2]);
 
-  // A second body is being fixtured one bay behind the inspection deck.
-  const rear = buildVehicle(kit).car;
-  rear.position.set(0,.98,8.6);
-  rear.rotation.y = Math.PI;
-  line.add(rear);
-  box(frame,2.49,.85,4.8,graphite,0,.45,8.6);
-  box(frame,2.52,.093,4.82,hazard,0,.915,8.6);
+  // All three vehicles roll at the same height. The shutter screens the
+  // queue upstream until a fresh body reaches the rear workcell.
+  const doorZ = 1.5*pitch;
+  box(frame,2.58,.48,29,graphite,0,.24,6);
+  box(frame,2.53,.009,29,steel,0,.477,6);
+  box(frame,1.31,.01,29,trim,0,.478,6);
+  for (let i=-8; i<21; i++) box(frame,1.29,.004,.016,steel,0,.483,i);
+  box(frame,3.4,.36,.45,graphite,0,3.03,doorZ);
+  box(frame,2.95,.05,.09,lamp,0,2.91,doorZ-.23);
+  // Individual slats roll into the housing below the overhead track.
+  const slats = Array.from({length:12}, (_,i) =>
+    box(line,3,.195,.14,i ? steel : hazard,0,0,doorZ));
   for (const s of [-1,1]) {
+    box(frame,.046,.01,29,hazard,s*1.197,.479,6);
+    box(frame,.43,.01,29,graphite,s*.89,.478,6);
+    box(frame,.19,2.87,.35,steel,s*1.56,1.435,doorZ);
+    box(frame,.10,1.03,.1,hazard,s*1.57,.98,doorZ-.18);
+    box(frame,.10,.59,.1,amber,s*1.57,2.27,doorZ-.18);
     for (const depth of [5.35,10.6]) {
       const x = s * 4.78;
       box(frame,.125,3.18,.135,steel,x,1.59,depth);
@@ -83,11 +96,11 @@ function createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, 
     const solve = armSolver(THREE,mount,head);
     const led = head.getObjectByName('Stereo illuminators').children[0];
     led.material = led.material.clone();
-    return (phase, gentle) => {
+    return ({phase, returnStroke}, gentle) => {
       const t = phase - i*.05;
       const raise = ramp(t,.01,.205) - ramp(t,.28,.46);
-      const sweep = ramp(t,.15,.41);
-      const park = ramp(t,.48,.595);
+      const sweep = ramp(t,.15,.41) * (1-returnStroke);
+      const park = ramp(t,.48,.595) * (1-returnStroke);
       const h = 1.52 + .99*raise + .32*park + .14*i;
       const depth = 1.65 + sweep*.85 - .76*park;
       solve(new THREE.Vector3(s*(1.89-.28*raise+.63*park),h,depth),
@@ -105,20 +118,26 @@ function createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, 
     mount.scale.setScalar(.93);
     const solve = armSolver(THREE,mount,mount.getObjectByName('Locating jaws'));
     const cycle = i<2 ? 1 : 2;
-    return t => {
+    return (t, clear) => {
       const a = t*cycle + [.18,.43,.53,.32][i];
       const u = .5 - .5*Math.cos(a*2*Math.PI);
       const lift = Math.sin(Math.PI*u);
-      const x = 2.15 - 1.05*u;
-      const y = 1.48 + 1.32*u + .49*lift;
+      const x = 2.15 - 1.05*u*(1-clear) + .19*clear;
+      const y = 1.48 + 1.32*u + .49*lift + .45*clear;
       const p = depth + (i<2 ? -1 : 1) * (.37+.42*u);
       solve(new THREE.Vector3(s*x,y,p),new THREE.Vector3(s*(x-.48),y-.72,p));
     };
   });
-  function update(t, gentle) {
-    cradle.position.x = -4.55 + t*10.2;
-    rearHeads.forEach(move => move(t,gentle));
-    grippers.forEach(move => move(t));
+  function update(state, gentle) {
+    const {t} = state;
+    hangers.forEach((hanger,i) => { hanger.position.x = (t+i-1.5)*18; });
+    const open = ramp(t,.455,.6) - ramp(t,.85,.97);
+    slats.forEach((slat,i) => {
+      slat.position.y = Math.min(3.03,.57 + i*.202 + 2.46*open);
+    });
+    rearHeads.forEach(move => move(state,gentle));
+    const clear = ramp(t,.442,.555) - ramp(t,.891,.99);
+    grippers.forEach(move => move(t,clear));
   }
   return {update, mounts: [...near.children, ...far.children]};
 }

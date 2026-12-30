@@ -60,7 +60,7 @@ function robotController(THREE, mount, i, z) {
   const lit = new THREE.Color(0xff5034);
   const mirrored = p => new THREE.Vector3(side*p[0], p[1], p[2]);
 
-  return (phase, gentle) => {
+  return ({phase, returnStroke, exposure}, gentle) => {
     // Offset exposures slightly, like two independently triggered cameras.
     const t = phase - i*.018;
     const b = stops.findIndex((p, k) => k > 0 && t <= p[1]);
@@ -69,9 +69,19 @@ function robotController(THREE, mount, i, z) {
     const u = ramp(t, from, to);
     const wrist = mirrored(start).lerp(mirrored(end), u);
     const mark = mirrored(a).lerp(mirrored(target), u);
+    if (returnStroke > 0) {
+      // Bow around the shoulder axis. A straight path above the pedestal
+      // forces the base to spin abruptly as the wrist crosses its centre.
+      const arc = 2 * returnStroke * (1-returnStroke);
+      wrist.lerp(mirrored(stops[0][2]), returnStroke);
+      mark.lerp(mirrored(stops[0][3]), returnStroke);
+      const bend = mirrored([-.63,.42,-.88]).multiplyScalar(arc);
+      wrist.add(bend);
+      mark.add(bend);
+    }
     solve(wrist, mark);
-    const capture = ramp(t,to-.021,to) * (1-ramp(t,to,until+.008));
-    const power = (1-ramp(t,.487,.51)) * (gentle ? .54 : .8) * (.86+.32*capture);
+    const capture = b === stops.length-1 ? 0 : ramp(t,to-.021,to) * (1-ramp(t,to,until+.008));
+    const power = (1-ramp(t,.487,.51)+exposure) * (gentle ? .54 : .8) * (.86+.32*capture);
     led.material.color.set(0x253b45).lerp(lit,power);
     const eye = head.localToWorld(new THREE.Vector3(0,-.675,0));
     mark.z += z;
@@ -79,15 +89,20 @@ function robotController(THREE, mount, i, z) {
   };
 }
 
+const pitch = 8.6;
 function cycle(t) {
-  // A short, local dip to black joins successive vehicles without reversing.
-  const fade = 1 - ramp(t, .925, .964) + ramp(t, .964, 1);
-  const lineTime = t >= .964 ? t - 1 : t;
-  const phase = Math.max(0, lineTime);
+  // The finished car accelerates out of shot. The queue starts slightly
+  // later and eases to a complete stop one station farther down the line.
+  const u = Math.max(0, t - .524);
+  const accelerationTime = .132;
+  const exit = 32 * (u < accelerationTime ? u*u/(2*accelerationTime) : u-accelerationTime/2);
+  const advance = pitch * ramp(t,.566,.888);
   return {
-    phase, fade, lineTime,
-    lights: ramp(phase, .681, .725),
-    travel: .62 * ramp(phase, .749, .914)
+    t, phase: Math.min(1, t/.7),
+    lights: ramp(t,.473,.513),
+    positions: [-exit, pitch-advance, 2*pitch-advance],
+    returnStroke: ramp(t,.9,.988),
+    exposure: ramp(t,.989,.999)
   };
 }
 
@@ -148,13 +163,13 @@ async function createInspector(root) {
   };
   const scene = new THREE.Scene();
   const z = -101.9;
-  const vehicle = createVehicle(THREE, buildVehicle, kit, scene, z);
+  const cars = Array.from({length:3}, () => createVehicle(THREE, buildVehicle, kit, scene, z));
   const pair = new THREE.Group();
   pair.position.z = z;
   scene.add(pair);
   buildAuxiliaryArms(pair, kit, 10);
   const robots = pair.children.map((mount, i) => robotController(THREE, mount, i, z));
-  const factory = createFactory({THREE, kit, scene, z, buildVehicle, buildAuxiliaryArms, armSolver, ramp});
+  const factory = createFactory({THREE, kit, scene, z, pitch, buildVehicle, buildAuxiliaryArms, armSolver, ramp});
   scene.fog = new THREE.FogExp2(0x40516a, .026);
   // Match the open inspection bay in inspection-line.webp. Raise the
   // sightline over the finished roof to show the body on the next jig.
@@ -182,7 +197,7 @@ async function createInspector(root) {
     p.project(camera);
     return {x: (1 + p.x) * 400, y: (1 - p.y) * 230};
   }
-  // Keep contact shadows attached to the plinths and the moving nose.
+  // Keep contact shadows attached to the plinths.
   const bases = [...pair.children, ...factory.mounts].map(mount => {
     const foot = mount.getWorldPosition(new THREE.Vector3());
     const {x,y} = project(foot.clone());
@@ -191,14 +206,16 @@ async function createInspector(root) {
     const ry = y - project(foot.clone().setZ(foot.z+radius)).y;
     return {x,y,rx,ry};
   });
-  const deck = depth => project(new THREE.Vector3(0, .66, z-depth)).y;
-  const lightPoolY = deck(2.83);
   return {
     async frame(t, gentle) {
-      const {phase, fade, lights, travel, lineTime} = cycle(t);
-      factory.update(lineTime, gentle);
-      const probes = robots.map(position => position(phase, gentle));
-      const lamp = vehicle(probes, lights, travel);
+      const state = cycle(t);
+      factory.update(state, gentle);
+      const probes = robots.map(position => position(state, gentle));
+      const {positions, lights} = state;
+      const lamps = cars.map((move,i) => move(probes, i === 0 ? lights : 0, positions[i]));
+      // Discard the flare when the lamp has passed below the frame. Its
+      // perspective projection would reverse after passing the camera.
+      const lamp = positions[0] > -3 ? project(lamps[0]) : null;
       renderer.render(scene, camera);
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       renderer.setViewport(0, 0, 400, 230);
@@ -213,8 +230,7 @@ async function createInspector(root) {
         sharp(pixels, {raw: {width, height, channels: 4}}).flip().resize(800, 460).png().toBuffer(),
         sharp(reflected, {raw: floor}).blur(1.7).png().toBuffer()
       ]);
-      return {assembly, reflection, lights, fade, lamp: project(lamp),
-        bases, contactY: deck(2.1 + travel), lightPoolY,
+      return {assembly, reflection, lights, lamp, bases,
         lenses: probes.map(p => ({...project(p.eye), power: p.power}))};
     },
     close() { gl.destroy(); }

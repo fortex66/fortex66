@@ -9,12 +9,11 @@ const {createInspector} = require('./inspection_arms.cjs');
 
 const asset = name => path.join(__dirname, '..', 'assets', name);
 
-// Glare is centred on the projected headlamp cores, even as the car rolls
-// towards the camera. Ground contact follows the tyres on the carrier.
-function inspection({assembly, reflection, lenses, lamp, lights, bases, contactY, lightPoolY, fade}, gentle) {
-  const magnification = (lamp.x - 400) / 100.64;
+// Glare is centred on the projected headlamp cores until they leave view.
+function inspection({assembly, reflection, lenses, lamp, lights, bases}, gentle) {
+  const magnification = lamp ? (lamp.x - 400) / 100.64 : 0;
   const glow = lights * (gentle ? .63 : 1);
-  const lamps = [lamp.x, 800 - lamp.x].map(x => `
+  const lamps = !lamp ? '' : [lamp.x, 800 - lamp.x].map(x => `
     <g transform="translate(${x} ${lamp.y}) scale(${magnification})">
       <ellipse rx="70" ry="48" opacity=".29"/>
       <ellipse rx="42" ry="17" opacity=".64"/>
@@ -22,7 +21,7 @@ function inspection({assembly, reflection, lenses, lamp, lights, bases, contactY
       <ellipse cx="-14" rx="10" ry="10"/><ellipse rx="10" ry="10"/><ellipse cx="14" rx="10" ry="10"/>
     </g>`).join('');
   const sensors = lenses.map(({x, y, power}) => `
-    <circle cx="${x}" cy="${y}" r="${11*magnification}" opacity="${power * .66}" fill="url(#sensor)"/>`).join('');
+    <circle cx="${x}" cy="${y}" r="7.2" opacity="${power * .66}" fill="url(#sensor)"/>`).join('');
   return `
   <defs>
     <clipPath id="aisles">
@@ -46,21 +45,16 @@ function inspection({assembly, reflection, lenses, lamp, lights, bases, contactY
       ${bases.map(({x,y,rx,ry}) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('')}
     </g>
   </g>
-  <g transform="translate(400 ${contactY}) scale(${magnification})" fill="url(#contact)">
-    <ellipse cy="-12" rx="178" ry="54"/>
-    <ellipse rx="165" ry="32"/>
-  </g>
-  <g transform="translate(400 ${lightPoolY}) scale(${magnification})" fill="url(#glare)" opacity="${glow * .28}">
-    <ellipse cx="-100" rx="89" ry="28"/>
-    <ellipse cx="100" rx="89" ry="28"/>
-  </g>
   <image width="800" height="460" xlink:href="data:image/png;base64,${assembly.toString('base64')}"/>
   ${sensors}
-  <g fill="url(#glare)" opacity="${glow}">
+  ${!lamp || !glow ? '' : `<g fill="url(#glare)" opacity="${glow}">
+    <g transform="translate(400 ${lamp.y}) scale(${magnification})" opacity=".26">
+      <ellipse cx="-100" cy="95" rx="89" ry="28"/>
+      <ellipse cx="100" cy="95" rx="89" ry="28"/>
+    </g>
     ${lamps}
     <ellipse cx="400" cy="${lamp.y - 11*magnification}" rx="${146*magnification}" ry="13" opacity=".28"/>
-  </g>
-  <rect width="800" height="460" fill="#070e1b" opacity="${1-fade}"/>`;
+  </g>`}`;
 }
 
 function banner(mobile, line, effect) {
@@ -83,7 +77,7 @@ function banner(mobile, line, effect) {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
 <title id="title">The Factory Road — View 3D Portfolio</title>
-<desc id="desc">Robots inspect a car while an overhead carrier moves a body shell across the factory. Smart Factory, Robotics and AI.</desc>
+<desc id="desc">Robots inspect each car in turn. As one drives away, the next rolls into the open bay. Smart Factory, Robotics and AI.</desc>
 <defs>
   <clipPath id="frame"><rect width="${width}" height="${height}" rx="17"/></clipPath>
   ${shade}
@@ -118,7 +112,9 @@ async function render(inspector, mobile, gentle, line) {
   const density = mobile ? 144 : 99;
   const width = mobile ? 800 : 1320;
   const height = mobile ? 728 : 440;
-  const count = 200;
+  // Leave time for a full vehicle exchange at the original frame rate.
+  // Sample [0, 1) because the state at 1 is already the first frame.
+  const count = 250;
   const delay = gentle ? 70 : 40;
   const frames = [];
   for (let i = 0; i < count; i++) {
@@ -127,10 +123,10 @@ async function render(inspector, mobile, gentle, line) {
     const frame = await sharp(Buffer.from(svg), {density}).ensureAlpha().raw().toBuffer();
     frames.push(frame);
   }
-  const name = 'factory-wide' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
+  const name = 'factory-flow' + (mobile ? '-mobile' : '') + (gentle ? '-gentle' : '') + '.webp';
   const raw = {width, height: height * count, pageHeight: height, channels: 4};
   const output = await sharp(Buffer.concat(frames), {raw})
-    .webp({loop: 0, delay: Array(count).fill(delay), quality: 81, effort: 4, mixed: true})
+    .webp({loop: 0, delay: Array(count).fill(delay), quality: 78, effort: 4, mixed: true})
     .toFile(asset(name));
   // The encoder can merge identical frames. Check playback on the saved file.
   const info = await sharp(asset(name)).metadata();

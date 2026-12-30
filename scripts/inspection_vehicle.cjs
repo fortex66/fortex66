@@ -61,6 +61,26 @@ function instrument(material, uniforms) {
   };
 }
 
+// A soft contact patch on the shared track, just above the tyre datum.
+// It travels under the complete body, including the last visible axle.
+function contactPatch(THREE) {
+  const pixels = new Uint8Array(64*128*4);
+  for (let row=0; row<128; row++) for (let col=0; col<64; col++) {
+    const x = Math.abs((col+.5)/32 - 1);
+    const y = Math.abs((row+.5)/64 - 1);
+    const edge = Math.hypot(Math.max(0,x-.62)/.38, Math.max(0,y-.72)/.28);
+    pixels.set([3,9,19,225*(1-THREE.MathUtils.smoothstep(edge,0,1))], (row*64+col)*4);
+  }
+  const map = new THREE.DataTexture(pixels,64,128);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const material = new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.65,5.74),material);
+  shadow.rotation.x = -Math.PI/2;
+  shadow.position.y = -.171;
+  return shadow;
+}
+
 function createVehicle(THREE, buildVehicle, kit, scene, z) {
   const vehicle = buildVehicle(kit);
   vehicle.update(10, 1);
@@ -77,12 +97,16 @@ function createVehicle(THREE, buildVehicle, kit, scene, z) {
     if (node.parent.name === 'Headlights' && node.material.isMeshBasicMaterial) lamp = node.material;
   });
   for (const material of materials) instrument(material, uniforms);
+  car.add(contactPatch(THREE));
   const off = new THREE.Color(0x354458), on = new THREE.Color(0xf6fdff);
   const cores = vehicle.gauges.finished[1];
   const centre = cores.a.clone().lerp(cores.b, .5);
-  return (probes, lights, travel) => {
-    car.position.set(0, .66, z - travel);
-    vehicle.roll(travel);
+  return (probes, lights, offset) => {
+    car.position.set(0, .66, z + offset);
+    // Index the wheel phase by track position so identical cars match at
+    // both ends of the loop. The third car waits behind the feed door.
+    vehicle.roll(-offset);
+    car.visible = offset > -9.9;
     lamp.color.lerpColors(off, on, lights);
     for (const [i, probe] of probes.entries()) {
       uniforms.lens.value[i].copy(probe.eye);
